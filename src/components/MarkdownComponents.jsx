@@ -100,32 +100,130 @@ export const SvgElement = (Tag) => ({ node, ...props }) => <Tag {...convertKebab
 // -----------------------------------------------------------------------------
 
 const svgAttributes = [
-  'viewBox', 'viewbox', 'width', 'height', 'x', 'y', 'x1', 'y1', 'x2', 'y2',
-  'cx', 'cy', 'r', 'rx', 'ry', 'fill', 'stroke', 'strokeWidth', 'stroke-width',
-  'strokeLinecap', 'strokeLinejoin', 'points', 'd', 'textAnchor', 'text-anchor',
-  'fontSize', 'font-size', 'fontFamily', 'font-family', 'fontWeight', 'font-weight',
-  'transform', 'opacity', 'xmlns'
+  // SVG dimensions and coordinates
+  'xmlns', 'viewBox', 'width', 'height',
+  'x', 'y', 'x1', 'y1', 'x2', 'y2',
+  'cx', 'cy', 'r', 'rx', 'ry',
+
+  // Colors and borders
+  'fill', 'fillOpacity', 'fillRule',
+  'stroke', 'strokeWidth', 'strokeOpacity',
+  'strokeLinecap', 'strokeLinejoin',
+  'strokeDasharray', 'strokeDashoffset',
+
+  // Text
+  'textAnchor', 'fontSize', 'fontFamily',
+  'fontWeight', 'fontStyle', 'letterSpacing',
+  'dominantBaseline',
+
+  // Paths and shapes
+  'd', 'points',
+
+  // SVG positioning
+  'transform', 'opacity',
+
+  // SVG markers
+  'id', 'refX', 'refY',
+  'markerWidth', 'markerHeight',
+  'markerUnits', 'orient',
+  'markerEnd', 'markerStart', 'markerMid',
+
+  // SVG definitions
+  'offset', 'stopColor', 'stopOpacity',
+  'gradientUnits', 'gradientTransform',
+
+  // Other SVG attributes
+  'preserveAspectRatio',
+  'clipPath', 'clipPathUnits',
+  'mask', 'maskUnits',
+  'className',
 ];
 
 export const markdownSanitizeSchema = {
   ...defaultSchema,
+
   tagNames: [
     ...(defaultSchema.tagNames || []),
-    'svg', 'g', 'path', 'circle', 'ellipse', 'line', 'polyline', 'polygon', 'rect', 
-    'defs', 'linearGradient', 'radialGradient', 'stop', 'clipPath', 'mask', 'symbol', 
-    'use', 'marker', 'pattern', 'text', 'tspan',
+
+    'svg',
+    'g',
+    'defs',
+    'marker',
+
+    'path',
+    'rect',
+    'circle',
+    'ellipse',
+    'line',
+    'polyline',
+    'polygon',
+
+    'text',
+    'tspan',
+
+    'linearGradient',
+    'radialGradient',
+    'stop',
+
+    'clipPath',
+    'mask',
+    'symbol',
+    'use',
+    'pattern',
   ],
+
   attributes: {
     ...defaultSchema.attributes,
-    code: [...(defaultSchema.attributes?.code || []), 'className'],
-    svg: svgAttributes, g: svgAttributes, path: svgAttributes, circle: svgAttributes,
-    ellipse: svgAttributes, line: svgAttributes, polyline: svgAttributes,
-    polygon: svgAttributes, rect: svgAttributes, text: svgAttributes, tspan: svgAttributes,
+
+    code: [
+      ...(defaultSchema.attributes?.code || []),
+      'className',
+    ],
+
+    svg: svgAttributes,
+    g: svgAttributes,
+    defs: ['id'],
+    marker: svgAttributes,
+
+    path: svgAttributes,
+    rect: svgAttributes,
+    circle: svgAttributes,
+    ellipse: svgAttributes,
+    line: svgAttributes,
+    polyline: svgAttributes,
+    polygon: svgAttributes,
+
+    text: svgAttributes,
+    tspan: svgAttributes,
+
+    linearGradient: svgAttributes,
+    radialGradient: svgAttributes,
+    stop: svgAttributes,
+
+    clipPath: svgAttributes,
+    mask: svgAttributes,
+    symbol: svgAttributes,
+    use: svgAttributes,
+    pattern: svgAttributes,
   },
+
   protocols: {
     ...defaultSchema.protocols,
-    href: [...(defaultSchema.protocols?.href || []), 'http', 'https', 'mailto', 'tel'],
-    src: [...(defaultSchema.protocols?.src || []), 'http', 'https', 'data'],
+
+    href: [
+      ...(defaultSchema.protocols?.href || []),
+      'http',
+      'https',
+      'mailto',
+      'tel',
+    ],
+
+    src: [
+      ...(defaultSchema.protocols?.src || []),
+      'http',
+      'https',
+      'data',
+    ],
   },
 };
 
