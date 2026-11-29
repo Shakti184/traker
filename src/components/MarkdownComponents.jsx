@@ -451,43 +451,35 @@ export const markdownSvgComponents = {
 // -----------------------------------------------------------------------------
 
 const svgAttributes = [
-  // SVG dimensions and coordinates
-  'xmlns', 'viewBox', 'width', 'height',
-  'x', 'y', 'x1', 'y1', 'x2', 'y2',
-  'cx', 'cy', 'r', 'rx', 'ry',
+  'id', 'class', 'className', 'style', 'viewBox', 'viewbox',
+  'preserveAspectRatio', 'preserveaspectratio',
+  'width', 'height', 'x', 'y', 'dx', 'dy', 'x1', 'y1', 'x2', 'y2',
+  'cx', 'cy', 'r', 'rx', 'ry', 'fx', 'fy',
+  'fill', 'fillOpacity', 'fill-opacity', 'fillRule', 'fill-rule',
+  'stroke', 'strokeWidth', 'stroke-width', 'strokeLinecap', 'stroke-linecap',
+  'strokeLinejoin', 'stroke-linejoin', 'strokeDasharray', 'stroke-dasharray',
+  'strokeOpacity', 'stroke-opacity', 'points', 'd', 'textAnchor', 'text-anchor',
+  'dominantBaseline', 'dominant-baseline', 'fontSize', 'font-size', 'fontFamily', 'font-family',
+  'fontWeight', 'font-weight', 'letterSpacing', 'letter-spacing', 'transform', 'opacity', 'xmlns',
+  'markerEnd', 'marker-end', 'markerStart', 'marker-start', 'markerMid', 'marker-mid',
+  'markerWidth', 'markerwidth', 'markerHeight', 'markerheight', 'markerUnits', 'markerunits',
+  'refX', 'refx', 'refY', 'refy', 'orient',
+  'offset', 'stopColor', 'stop-color', 'stopOpacity', 'stop-opacity',
+  'gradientUnits', 'gradientunits', 'gradientTransform', 'gradienttransform',
+  'clipPath', 'clip-path', 'clipPathUnits', 'clippathunits',
+  'mask', 'maskUnits', 'maskunits', 'patternUnits', 'patternunits',
+  'filter', 'filterUnits', 'filterunits', 'stdDeviation', 'stddeviation',
+  'floodColor', 'flood-color', 'floodOpacity', 'flood-opacity', 'in', 'result',
+  'href', 'xlinkHref', 'xlink:href',
+];
 
-  // Colors and borders
-  'fill', 'fillOpacity', 'fillRule',
-  'stroke', 'strokeWidth', 'strokeOpacity',
-  'strokeLinecap', 'strokeLinejoin',
-  'strokeDasharray', 'strokeDashoffset',
-
-  // Text
-  'textAnchor', 'fontSize', 'fontFamily',
-  'fontWeight', 'fontStyle', 'letterSpacing',
-  'dominantBaseline',
-
-  // Paths and shapes
-  'd', 'points',
-
-  // SVG positioning
-  'transform', 'opacity',
-
-  // SVG markers
-  'id', 'refX', 'refY',
-  'markerWidth', 'markerHeight',
-  'markerUnits', 'orient',
-  'markerEnd', 'markerStart', 'markerMid',
-
-  // SVG definitions
-  'offset', 'stopColor', 'stopOpacity',
-  'gradientUnits', 'gradientTransform',
-
-  // Other SVG attributes
-  'preserveAspectRatio',
-  'clipPath', 'clipPathUnits',
-  'mask', 'maskUnits',
-  'className',
+const svgTags = [
+  'svg', 'g', 'path', 'circle', 'ellipse', 'line', 'polyline', 'polygon', 'rect',
+  'defs', 'linearGradient', 'lineargradient', 'radialGradient', 'radialgradient',
+  'stop', 'clipPath', 'clippath', 'mask', 'symbol', 'use', 'marker', 'pattern',
+  'text', 'tspan', 'filter', 'feDropShadow', 'fedropshadow',
+  'feGaussianBlur', 'fegaussianblur', 'feOffset', 'feoffset',
+  'feMerge', 'femerge', 'feMergeNode', 'femergenode',
 ];
 
 const svgAttributesMap = svgTags.reduce((acc, tag) => {
@@ -497,89 +489,17 @@ const svgAttributesMap = svgTags.reduce((acc, tag) => {
 
 export const markdownSanitizeSchema = {
   ...defaultSchema,
-
-  tagNames: [
-    ...(defaultSchema.tagNames || []),
-
-    'svg',
-    'g',
-    'defs',
-    'marker',
-
-    'path',
-    'rect',
-    'circle',
-    'ellipse',
-    'line',
-    'polyline',
-    'polygon',
-
-    'text',
-    'tspan',
-
-    'linearGradient',
-    'radialGradient',
-    'stop',
-
-    'clipPath',
-    'mask',
-    'symbol',
-    'use',
-    'pattern',
-  ],
-
+  clobberPrefix: '',
+  tagNames: [...(defaultSchema.tagNames || []), ...svgTags],
   attributes: {
     ...defaultSchema.attributes,
-
-    code: [
-      ...(defaultSchema.attributes?.code || []),
-      'className',
-    ],
-
-    svg: svgAttributes,
-    g: svgAttributes,
-    defs: ['id'],
-    marker: svgAttributes,
-
-    path: svgAttributes,
-    rect: svgAttributes,
-    circle: svgAttributes,
-    ellipse: svgAttributes,
-    line: svgAttributes,
-    polyline: svgAttributes,
-    polygon: svgAttributes,
-
-    text: svgAttributes,
-    tspan: svgAttributes,
-
-    linearGradient: svgAttributes,
-    radialGradient: svgAttributes,
-    stop: svgAttributes,
-
-    clipPath: svgAttributes,
-    mask: svgAttributes,
-    symbol: svgAttributes,
-    use: svgAttributes,
-    pattern: svgAttributes,
+    code: [...(defaultSchema.attributes?.code || []), 'className'],
+    ...svgAttributesMap,
   },
-
   protocols: {
     ...defaultSchema.protocols,
-
-    href: [
-      ...(defaultSchema.protocols?.href || []),
-      'http',
-      'https',
-      'mailto',
-      'tel',
-    ],
-
-    src: [
-      ...(defaultSchema.protocols?.src || []),
-      'http',
-      'https',
-      'data',
-    ],
+    href: [...(defaultSchema.protocols?.href || []), 'http', 'https', 'mailto', 'tel'],
+    src: [...(defaultSchema.protocols?.src || []), 'http', 'https', 'data'],
   },
 };
 
