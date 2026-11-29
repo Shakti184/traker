@@ -36,6 +36,25 @@
 }
 
 /* =========================================================
+   OBSIDIAN-SLATE DARK THEME CALIBRATION (Tailwind v4 Tokens)
+========================================================= */
+.dark {
+  color-scheme: dark;
+
+  /* Automatically refines all dark:bg-slate-*, dark:border-slate-*, dark:text-slate-* */
+  --color-slate-950: #090b10;
+  --color-slate-900: #111520;
+  --color-slate-800: #1b2131;
+  --color-slate-700: #2a3449;
+  --color-slate-600: #46536e;
+  --color-slate-500: #74839c;
+  --color-slate-400: #9aa8bf;
+  --color-slate-300: #cdd7e5;
+  --color-slate-200: #e4ebf5;
+  --color-slate-100: #f3f6fb;
+}
+
+/* =========================================================
    BASE STYLES
 ========================================================= */
 @layer base {
@@ -56,16 +75,16 @@
     color: #0f172a;
   }
 
-  /* Deep slate background for dark mode */
+  /* Obsidian dark canvas */
   .dark body {
-    background: #020617;
-    color: #f8fafc;
+    background: #090b10;
+    color: #f3f6fb;
   }
 
   #root {
     width: 100%;
     max-width: 100vw;
-    min-height: 100vh;
+    min-height: 100dvh;
     overflow-x: hidden;
   }
 
@@ -74,23 +93,26 @@
   }
 
   :focus-visible {
-    outline: 2px solid rgb(99 102 241 / 0.8);
-    outline-offset: 3px;
+    outline: 2px solid rgb(129 140 248 / 0.85);
+    outline-offset: 2px;
   }
 
   button, a, input, textarea, select {
     -webkit-tap-highlight-color: transparent;
   }
 
-  /* Smooth SVG Transitions */
-  svg {
+  /* Smooth icon transitions (excludes Mermaid diagram SVGs to prevent layout jitter) */
+  svg:not([id^="mermaid-"]) {
     transition:
-      color 0.25s cubic-bezier(0.4, 0, 0.2, 1),
-      background-color 0.25s cubic-bezier(0.4, 0, 0.2, 1),
-      border-color 0.25s cubic-bezier(0.4, 0, 0.2, 1),
-      fill 0.25s cubic-bezier(0.4, 0, 0.2, 1),
-      stroke 0.25s cubic-bezier(0.4, 0, 0.2, 1),
-      transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+      color 0.2s cubic-bezier(0.4, 0, 0.2, 1),
+      fill 0.2s cubic-bezier(0.4, 0, 0.2, 1),
+      stroke 0.2s cubic-bezier(0.4, 0, 0.2, 1),
+      transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  /* Crisp KaTeX formulas in dark mode */
+  .dark .katex {
+    color: #e4ebf5;
   }
 }
 
@@ -104,7 +126,7 @@
     scrollbar-color: rgb(203 213 225 / 0.8) transparent;
   }
   .dark .custom-scrollbar {
-    scrollbar-color: rgb(51 65 85 / 0.8) transparent;
+    scrollbar-color: rgba(148, 163, 184, 0.25) transparent;
   }
 
   .custom-scrollbar::-webkit-scrollbar {
@@ -115,16 +137,24 @@
     background: transparent;
   }
   .custom-scrollbar::-webkit-scrollbar-thumb {
-    @apply rounded-full bg-slate-300 dark:bg-slate-700 transition-colors;
+    @apply rounded-full bg-slate-300 transition-colors;
   }
   .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-    @apply bg-slate-400 dark:bg-slate-600;
+    @apply bg-slate-400;
+  }
+
+  .dark .custom-scrollbar::-webkit-scrollbar-thumb {
+    background-color: rgba(148, 163, 184, 0.22);
+    border-radius: 9999px;
+  }
+  .dark .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(129, 140, 248, 0.48);
   }
 
   /* Completely hidden scrollbar for horizontal swiping elements */
   .hide-scrollbar {
-    -ms-overflow-style: none;  /* IE and Edge */
-    scrollbar-width: none;  /* Firefox */
+    -ms-overflow-style: none;
+    scrollbar-width: none;
   }
   .hide-scrollbar::-webkit-scrollbar {
     display: none;
@@ -144,21 +174,40 @@
     word-break: break-word;
   }
 
-  /* Fallback animations (if Tailwind classes aren't explicitly used) */
+  /* Fallback animation */
   .animate-fade-in-up {
     animation: fade-in-up 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
   }
 
-  /* Glassmorphic Surfaces */
+  /* Glassmorphic Surfaces with subtle top specular sheen in dark mode */
   .glass-surface {
-    @apply border border-white/60 bg-white/75 shadow-sm backdrop-blur-xl dark:border-white/10 dark:bg-slate-900/70;
+    @apply border border-white/60 bg-white/75 shadow-sm backdrop-blur-xl;
+  }
+  .dark .glass-surface {
+    background-color: rgba(17, 21, 32, 0.82);
+    border-color: rgba(255, 255, 255, 0.08);
+    box-shadow:
+      inset 0 1px 0 0 rgba(255, 255, 255, 0.05),
+      0 12px 32px -12px rgba(0, 0, 0, 0.72);
+  }
+
+  /* Dark card specular edge helper */
+  .dark .dark-card-sheen {
+    box-shadow:
+      inset 0 1px 0 0 rgba(255, 255, 255, 0.06),
+      0 10px 30px -14px rgba(0, 0, 0, 0.75);
   }
 
   .premium-shadow {
-    box-shadow: 0 4px 20px -4px rgb(15 23 42 / 0.1), 0 10px 40px -10px rgb(15 23 42 / 0.1);
+    box-shadow:
+      0 4px 20px -4px rgb(15 23 42 / 0.1),
+      0 10px 40px -10px rgb(15 23 42 / 0.1);
   }
   .dark .premium-shadow {
-    box-shadow: 0 4px 20px -4px rgb(0 0 0 / 0.4), 0 12px 40px -10px rgb(0 0 0 / 0.6);
+    box-shadow:
+      inset 0 1px 0 0 rgba(255, 255, 255, 0.05),
+      0 6px 24px -6px rgba(0, 0, 0, 0.55),
+      0 16px 44px -12px rgba(0, 0, 0, 0.78);
   }
 }
 
