@@ -1,31 +1,30 @@
-/* App-wide visual layer.
+/* App-wide premium visual layer.
    Component behavior and application logic remain unchanged. */
 
 :root {
   --app-radius: 1.5rem;
-  --app-border: rgb(226 232 240 / 0.85);
-  --app-muted: #64748b;
-  --app-surface: #ffffff;
-  --app-surface-soft: #f8fafc;
-  --app-surface-elevated: #ffffff;
-  --app-primary: #6366f1;      /* Indigo-500 */
-  --app-primary-dark: #4f46e5; /* Indigo-600 */
+  --app-border: rgb(226 232 240 / 0.8);
+  --app-muted: rgb(100 116 139);
+  --app-surface: rgb(255 255 255);
+  --app-surface-soft: rgb(248 250 252);
+  /* Updated to new Indigo Theme */
+  --app-primary: rgb(99 102 241);      /* Indigo-500 */
+  --app-primary-dark: rgb(79 70 229);  /* Indigo-600 */
 }
 
 .dark {
-  --app-border: rgba(255, 255, 255, 0.08);
-  --app-muted: #9aa8bf;
-  --app-surface: #111520;          /* Obsidian Card Surface */
-  --app-surface-soft: #090b10;     /* Obsidian Canvas */
-  --app-surface-elevated: #161b28; /* Elevated Card / Popover */
-  --app-primary: #818cf8;          /* Indigo-400 */
-  --app-primary-dark: #6366f1;     /* Indigo-500 */
+  --app-border: rgb(51 65 85 / 0.8);
+  --app-muted: rgb(148 163 184);
+  --app-surface: rgb(15 23 42);        /* Slate-900 */
+  --app-surface-soft: rgb(2 6 23);     /* Slate-950 */
+  --app-primary: rgb(129 140 248);     /* Indigo-400 */
+  --app-primary-dark: rgb(99 102 241); /* Indigo-500 */
 }
 
 /* Smooth page-level rendering without imposing a layout on components. */
 .app {
   isolation: isolate;
-  min-height: 100dvh;
+  min-height: 100vh;
   display: flex;
   flex-direction: column;
 }
@@ -43,16 +42,16 @@ button:disabled {
   cursor: not-allowed;
 }
 
-/* Native form controls */
+/* Premium native form controls. */
 input,
 textarea,
 select {
   color-scheme: light;
   transition:
-    border-color 0.25s ease,
-    box-shadow 0.25s ease,
-    background-color 0.25s ease,
-    color 0.25s ease;
+    border-color 0.3s ease,
+    box-shadow 0.3s ease,
+    background-color 0.3s ease,
+    color 0.3s ease;
 }
 
 .dark input,
@@ -68,7 +67,7 @@ textarea::placeholder {
 
 .dark input::placeholder,
 .dark textarea::placeholder {
-  color: rgba(148, 163, 184, 0.45);
+  color: rgb(100 116 139 / 0.85);
 }
 
 input:focus,
@@ -89,7 +88,10 @@ pre {
   max-width: 100%;
 }
 
-/* Safe Safari blur prefix on custom glass surfaces (without transform containing-block side effects) */
-.glass-surface {
-  -webkit-backdrop-filter: blur(20px);
+/* Hardware acceleration for glassmorphic elements to prevent flickering on mobile */
+.glass-surface, 
+.backdrop-blur-md,
+.backdrop-blur-xl {
+  -webkit-backdrop-filter: blur(12px);
+  transform: translateZ(0);
 }

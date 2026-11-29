@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo, useCallback, useDeferredValue } from 'react';
+import React, { useState, useEffect } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
@@ -6,10 +6,9 @@ import rehypeKatex from 'rehype-katex';
 import rehypeRaw from 'rehype-raw';
 import rehypeSanitize from 'rehype-sanitize';
 
-import { Icons } from './Icons';
+// Import our newly separated components and utilities
 import {
   markdownSanitizeSchema,
-  markdownSvgComponents,
   MarkdownErrorBoundary,
   CodeBlock,
   MermaidChart,
@@ -18,645 +17,189 @@ import {
   isSafeUrl,
   convertKebabToCamel,
   SvgElement,
-  normalizeLanguage,
+  normalizeLanguage
 } from './MarkdownComponents';
 
-const FORMAT_ACTIONS = [
-  { id: 'h2', label: 'H2', title: 'Heading (## )', type: 'line', prefix: '## ' },
-  { id: 'bold', label: 'B', title: 'Bold (Ctrl/⌘ + B)', type: 'wrap', before: '**', after: '**', placeholder: 'bold text', className: 'font-black' },
-  { id: 'italic', label: 'I', title: 'Italic (Ctrl/⌘ + I)', type: 'wrap', before: '*', after: '*', placeholder: 'italic text', className: 'italic font-serif' },
-  { id: 'code', label: '</>', title: 'Inline code', type: 'wrap', before: '`', after: '`', placeholder: 'code', className: 'font-mono text-[10px]' },
-  { id: 'codeblock', label: 'Block', title: 'Code block', type: 'block', snippet: '\n```java\n// code\n```\n', selectOffset: [9, 16] },
-  { id: 'list', label: 'List', title: 'Bullet list', type: 'line', prefix: '- ' },
-  { id: 'quote', label: 'Quote', title: 'Blockquote', type: 'line', prefix: '> ' },
-  { id: 'math', label: 'TeX', title: 'LaTeX math block', type: 'wrap', before: '$$\n', after: '\n$$', placeholder: 'O(n \\log n)' },
-  {
-    id: 'table',
-    label: 'Table',
-    title: 'Insert Markdown table',
-    type: 'block',
-    snippet: '\n| Concept | Complexity | Trade-off |\n| --- | --- | --- |\n| Approach A | O(n) | Details |\n',
-  },
-];
-
 const RichNoteEditor = ({ initialNote, onSave }) => {
-  const [mode, setMode] = useState('write'); // 'write' | 'split' | 'preview'
+  const [mode, setMode] = useState('write');
   const [text, setText] = useState(initialNote || '');
-  const [saveState, setSaveState] = useState('saved'); // 'saved' | 'saving'
 
-  const textareaRef = useRef(null);
-  const debounceTimerRef = useRef(null);
-  const lastSavedRef = useRef(null);
-  const pendingSaveRef = useRef(null);
-
-  // Keeps typing smooth in live Split View even with heavy KaTeX / Mermaid blocks
-  const deferredPreviewText = useDeferredValue(text);
-
-  const flushPendingSave = useCallback(() => {
-    if (debounceTimerRef.current) {
-      clearTimeout(debounceTimerRef.current);
-      debounceTimerRef.current = null;
-    }
-
-    if (pendingSaveRef.current) {
-      const { value, saveFn } = pendingSaveRef.current;
-      pendingSaveRef.current = null;
-      lastSavedRef.current = value;
-      saveFn?.(value);
-      setSaveState('saved');
-    }
-  }, []);
-
-  // Sync external changes (AI streaming or switching tasks) without clobbering user typing
   useEffect(() => {
-    const incoming = initialNote || '';
-    if (incoming === lastSavedRef.current) {
-      lastSavedRef.current = null;
-      return;
-    }
-
-    if (debounceTimerRef.current) {
-      clearTimeout(debounceTimerRef.current);
-      debounceTimerRef.current = null;
-    }
-    pendingSaveRef.current = null;
-    setText(incoming);
-    setSaveState('saved');
+    setText(initialNote || '');
   }, [initialNote]);
 
-  // Flush unsaved edits cleanly on unmount
-  useEffect(() => {
-    return () => {
-      if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
-      if (pendingSaveRef.current) {
-        const { value, saveFn } = pendingSaveRef.current;
-        pendingSaveRef.current = null;
-        saveFn?.(value);
-      }
-    };
-  }, []);
-
-  const handleTextChange = useCallback(
-    (nextValue) => {
-      setText(nextValue);
-      setSaveState('saving');
-      pendingSaveRef.current = { value: nextValue, saveFn: onSave };
-
-      if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
-      debounceTimerRef.current = setTimeout(() => {
-        flushPendingSave();
-      }, 450);
-    },
-    [onSave, flushPendingSave]
-  );
-
-  const handleModeChange = (nextMode) => {
-    if (mode !== 'preview' && nextMode === 'preview') {
-      flushPendingSave();
-    }
-    setMode(nextMode);
-  };
-
-  // Apply Markdown formatting around current selection or at cursor
-  const applyFormat = useCallback(
-    (action) => {
-      const el = textareaRef.current;
-      if (!el) return;
-
-      const start = el.selectionStart ?? text.length;
-      const end = el.selectionEnd ?? text.length;
-      const selected = text.slice(start, end);
-
-      let nextValue = text;
-      let nextStart = start;
-      let nextEnd = end;
-
-      if (action.type === 'wrap') {
-        const inner = selected || action.placeholder || '';
-        nextValue = text.slice(0, start) + action.before + inner + action.after + text.slice(end);
-        nextStart = start + action.before.length;
-        nextEnd = nextStart + inner.length;
-      } else if (action.type === 'line') {
-        const lineStart = text.lastIndexOf('\n', start - 1) + 1;
-        nextValue = text.slice(0, lineStart) + action.prefix + text.slice(lineStart);
-        nextStart = start + action.prefix.length;
-        nextEnd = end + action.prefix.length;
-      } else if (action.type === 'block') {
-        const prefixNewline = start > 0 && text[start - 1] !== '\n' ? '\n' : '';
-        const inserted = prefixNewline + action.snippet;
-        nextValue = text.slice(0, start) + inserted + text.slice(end);
-        if (action.selectOffset) {
-          nextStart = start + prefixNewline.length + action.selectOffset[0];
-          nextEnd = start + prefixNewline.length + action.selectOffset[1];
-        } else {
-          nextStart = start + inserted.length;
-          nextEnd = nextStart;
-        }
-      }
-
-      handleTextChange(nextValue);
-      window.requestAnimationFrame(() => {
-        el.focus();
-        el.setSelectionRange(nextStart, nextEnd);
-      });
-    },
-    [text, handleTextChange]
-  );
-
-  // Keyboard ergonomics: Tab indent, Shift+Tab outdent, Ctrl/Cmd+S, Ctrl/Cmd+B/I
-  const handleTextareaKeyDown = (e) => {
-    const el = e.currentTarget;
-    const isMod = e.metaKey || e.ctrlKey;
-
-    if (isMod && e.key.toLowerCase() === 's') {
-      e.preventDefault();
-      flushPendingSave();
-      return;
-    }
-
-    if (isMod && e.key.toLowerCase() === 'b') {
-      e.preventDefault();
-      applyFormat(FORMAT_ACTIONS[1]);
-      return;
-    }
-
-    if (isMod && e.key.toLowerCase() === 'i') {
-      e.preventDefault();
-      applyFormat(FORMAT_ACTIONS[2]);
-      return;
-    }
-
-    if (e.key === 'Tab') {
-      e.preventDefault();
-      const start = el.selectionStart;
-      const end = el.selectionEnd;
-
-      if (e.shiftKey) {
-        const lineStart = text.lastIndexOf('\n', start - 1) + 1;
-        if (text.slice(lineStart, lineStart + 2) === '  ') {
-          const nextValue = text.slice(0, lineStart) + text.slice(lineStart + 2);
-          handleTextChange(nextValue);
-          window.requestAnimationFrame(() => {
-            el.setSelectionRange(Math.max(lineStart, start - 2), Math.max(lineStart, end - 2));
-          });
-        }
-      } else {
-        const nextValue = text.slice(0, start) + '  ' + text.slice(end);
-        handleTextChange(nextValue);
-        window.requestAnimationFrame(() => {
-          el.setSelectionRange(start + 2, start + 2);
-        });
-      }
-    }
-  };
-
-  // Memoize Markdown components so typing never remounts Mermaid charts or CodeBlocks
-  const markdownComponents = useMemo(
-    () => ({
-      code({ inline, className, children, ...props }) {
-        const rawCode = safeString(Array.isArray(children) ? children.join('') : children);
-        const match = /language-([^\s]+)/i.exec(className || '');
-        const language = normalizeLanguage(match?.[1] || 'text');
-        const isInline = typeof inline !== 'undefined' ? inline : !match && !rawCode.includes('\n');
-
-        if (!isInline && language === 'mermaid') {
-          return <MermaidChart chart={rawCode.replace(/\n$/, '')} />;
-        }
-        if (!isInline) {
-          return <CodeBlock language={language} code={rawCode} {...props} />;
-        }
-        return (
-          <code
-            className="break-words whitespace-pre-wrap rounded-md border border-slate-200/80 bg-slate-100/90 px-1.5 py-0.5 font-mono text-[0.86em] font-semibold text-indigo-600 dark:border-slate-700/80 dark:bg-slate-800/90 dark:text-indigo-300"
-            {...props}
-          >
-            {children}
-          </code>
-        );
-      },
-
-      pre({ children, ...props }) {
-        // Avoid nesting custom CodeBlock / MermaidChart <div> elements inside an HTML <pre>
-        if (React.isValidElement(children) && children.type !== 'code') {
-          return <>{children}</>;
-        }
-        return (
-          <pre
-            className="my-5 max-w-full overflow-x-auto rounded-2xl bg-slate-900 p-4 text-xs text-slate-100 shadow-sm custom-scrollbar"
-            {...props}
-          >
-            {children}
-          </pre>
-        );
-      },
-
-      // SVG & raw HTML attribute fixes
-      svg: ({ node, className, ...props }) => (
-        <svg
-          className={`my-5 mx-auto h-auto max-w-full text-slate-800 dark:text-slate-200 ${className || ''}`}
-          {...convertKebabToCamel(props)}
-        />
-      ),
-      ...markdownSvgComponents,
-
-      // Tables
-      table({ children, ...props }) {
-        return (
-          <div className="my-6 w-full max-w-full overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm custom-scrollbar">
-            <table className="w-full min-w-[480px] border-collapse text-left text-[0.92em]" {...props}>
-              {children}
-            </table>
-          </div>
-        );
-      },
-      thead({ children, ...props }) {
-        return (
-          <thead
-            className="border-b border-slate-200 bg-slate-50/90 dark:border-slate-800 dark:bg-slate-800/70"
-            {...props}
-          >
-            {children}
-          </thead>
-        );
-      },
-      th({ children, ...props }) {
-        return (
-          <th
-            className="whitespace-nowrap border-r border-slate-200/80 px-3.5 py-2.5 font-extrabold text-slate-700 uppercase tracking-wider text-[11px] last:border-r-0 dark:border-slate-800 dark:text-slate-300"
-            {...props}
-          >
-            {children}
-          </th>
-        );
-      },
-      td({ children, ...props }) {
-        return (
-          <td
-            className="min-w-[130px] border-b border-r border-slate-200/70 px-3.5 py-3 align-top last:border-r-0 dark:border-slate-800/80 text-slate-700 dark:text-slate-300"
-            {...props}
-          >
-            {children}
-          </td>
-        );
-      },
-      tr({ children, ...props }) {
-        return (
-          <tr
-            className="even:bg-slate-50/50 last:[&>td]:border-b-0 dark:even:bg-slate-900/40 transition-colors hover:bg-indigo-50/30 dark:hover:bg-slate-800/40"
-            {...props}
-          >
-            {children}
-          </tr>
-        );
-      },
-
-      // Media & Links
-      img({ alt, src, title, ...props }) {
-        const safeSrc = isSafeUrl(src, { allowDataImage: true }) ? src : '';
-        if (!safeSrc) {
-          return (
-            <span className="my-6 flex w-full flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50/50 p-6 text-center text-xs text-slate-500 dark:border-slate-800 dark:bg-slate-900/40 dark:text-slate-400">
-              <span className="font-bold">Image unavailable</span>
-              {alt ? <span className="mt-1 break-words opacity-75">{alt}</span> : null}
-            </span>
-          );
-        }
-        return <ImageWithFallback src={safeSrc} alt={alt} title={title} {...props} />;
-      },
-      a({ href, title, children, ...props }) {
-        const safeHref = isSafeUrl(href);
-        if (!safeHref) {
-          return (
-            <span className="break-words text-slate-500 dark:text-slate-400" title="Unsafe link">
-              {children}
-            </span>
-          );
-        }
-        return (
-          <a
-            href={safeHref}
-            title={title}
-            target={/^(?:https?:)?\/\//i.test(safeHref) ? '_blank' : undefined}
-            rel={/^(?:https?:)?\/\//i.test(safeHref) ? 'noopener noreferrer' : undefined}
-            referrerPolicy="no-referrer"
-            className="break-words font-semibold text-indigo-600 underline decoration-indigo-300 underline-offset-4 hover:text-indigo-700 transition-colors dark:text-indigo-400 dark:decoration-indigo-700 dark:hover:text-indigo-300"
-            {...props}
-          >
-            {children}
-          </a>
-        );
-      },
-
-      // Lists & Checkboxes
-      input({ type, checked, disabled, ...props }) {
-        if (type === 'checkbox') {
-          return (
-            <input
-              type="checkbox"
-              checked={Boolean(checked)}
-              disabled={disabled ?? true}
-              readOnly
-              className="mr-2.5 h-4 w-4 rounded border-slate-300 align-[-2px] accent-indigo-600 dark:border-slate-600 dark:bg-slate-800"
-              {...props}
-            />
-          );
-        }
-        return <input type={type} {...props} />;
-      },
-      ul({ children, ...props }) {
-        return (
-          <ul
-            className="my-4 list-disc space-y-2 pl-5 sm:pl-6 marker:text-indigo-400 dark:marker:text-indigo-500 text-slate-700 dark:text-slate-300"
-            {...props}
-          >
-            {children}
-          </ul>
-        );
-      },
-      ol({ children, ...props }) {
-        return (
-          <ol
-            className="my-4 list-decimal space-y-2 pl-5 sm:pl-6 marker:font-bold marker:text-indigo-500 dark:marker:text-indigo-400 text-slate-700 dark:text-slate-300"
-            {...props}
-          >
-            {children}
-          </ol>
-        );
-      },
-
-      // Typography
-      h1({ children, ...props }) {
-        return (
-          <h1
-            className="mt-7 first:mt-0 mb-4 break-words border-b border-slate-200/80 pb-2.5 text-xl sm:text-2xl md:text-[26px] font-black tracking-tight text-slate-900 dark:border-slate-800 dark:text-white"
-            {...props}
-          >
-            {children}
-          </h1>
-        );
-      },
-      h2({ children, ...props }) {
-        return (
-          <h2
-            className="mt-7 first:mt-0 mb-3.5 break-words border-b border-slate-100 pb-2 text-lg sm:text-xl font-extrabold tracking-tight text-slate-800 dark:border-slate-800/80 dark:text-slate-50"
-            {...props}
-          >
-            {children}
-          </h2>
-        );
-      },
-      h3({ children, ...props }) {
-        return (
-          <h3
-            className="mt-6 mb-2.5 break-words text-base sm:text-lg font-bold text-slate-800 dark:text-slate-100"
-            {...props}
-          >
-            {children}
-          </h3>
-        );
-      },
-      h4({ children, ...props }) {
-        return (
-          <h4
-            className="mt-5 mb-2 break-words text-[15px] sm:text-base font-bold text-slate-700 dark:text-slate-200"
-            {...props}
-          >
-            {children}
-          </h4>
-        );
-      },
-      p({ children, ...props }) {
-        return (
-          <p className="mb-4 break-words leading-relaxed text-slate-700 dark:text-slate-300" {...props}>
-            {children}
-          </p>
-        );
-      },
-      blockquote({ children, ...props }) {
-        return (
-          <blockquote
-            className="my-5 break-words border-l-4 border-indigo-400 bg-indigo-50/60 px-4 sm:px-5 py-3 text-slate-700 dark:border-indigo-500 dark:bg-indigo-950/30 dark:text-slate-300 rounded-r-xl [&>p:last-child]:mb-0"
-            {...props}
-          >
-            {children}
-          </blockquote>
-        );
-      },
-      hr(props) {
-        return <hr className="my-7 border-slate-200/80 dark:border-slate-800" {...props} />;
-      },
-      strong({ children, ...props }) {
-        return (
-          <strong className="font-extrabold text-slate-900 dark:text-white" {...props}>
-            {children}
-          </strong>
-        );
-      },
-    }),
-    []
-  );
-
-  const lineCount = useMemo(() => (text ? text.split('\n').length : 0), [text]);
-  const isSplit = mode === 'split';
-  const showEditor = mode === 'write' || isSplit;
-  const showPreview = mode === 'preview' || isSplit;
-
-  const renderMarkdownPreview = (sourceText) => {
-    if (!sourceText || !sourceText.trim()) {
-      return (
-        <div className="flex flex-col items-center justify-center py-16 px-4 text-center rounded-2xl border-2 border-dashed border-slate-200/80 dark:border-slate-800/80 bg-slate-50/40 dark:bg-slate-900/20">
-          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 mb-3">
-            <Icons.Book className="w-5 h-5" strokeWidth={1.8} />
-          </div>
-          <p className="text-sm font-bold text-slate-600 dark:text-slate-300">
-            Nothing to preview yet
-          </p>
-          <p className="text-xs font-medium text-slate-400 dark:text-slate-500 mt-1 max-w-xs">
-            Start writing in Markdown or click <span className="font-bold text-indigo-500">Generate Notes</span> above.
-          </p>
-        </div>
-      );
-    }
-
-    return (
-      <MarkdownErrorBoundary>
-        <ReactMarkdown
-          remarkPlugins={[remarkGfm, remarkMath]}
-          rehypePlugins={[
-            rehypeRaw,
-            [rehypeSanitize, markdownSanitizeSchema],
-            rehypeKatex,
-          ]}
-          components={markdownComponents}
-        >
-          {sourceText}
-        </ReactMarkdown>
-      </MarkdownErrorBoundary>
-    );
+  const handleBlur = () => {
+    if (text !== initialNote) onSave(text);
   };
 
   return (
-    <div
-      onClick={(e) => e.stopPropagation()}
-      className="relative w-full max-w-full min-w-0 overflow-hidden rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-950 shadow-sm transition-all duration-200 focus-within:border-indigo-300 dark:focus-within:border-indigo-700/80 focus-within:ring-2 focus-within:ring-indigo-500/10"
-    >
+    <div className="relative w-full max-w-full min-w-0 overflow-hidden rounded-[24px] border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-950 shadow-sm transition-all duration-300 focus-within:border-indigo-300 dark:focus-within:border-indigo-800 focus-within:shadow-[0_8px_30px_-12px_rgba(99,102,241,0.2)]">
+      
       {/* =========================================================
-          PRIMARY TOOLBAR (Mode Switcher + Live Save Status)
+          PREMIUM TOOLBAR
       ========================================================= */}
-      <div className="relative flex items-center justify-between gap-2 px-3 sm:px-4 py-2.5 border-b border-slate-100 dark:border-slate-800/80 bg-slate-50/80 dark:bg-slate-900/70 backdrop-blur-md w-full min-w-0">
-        <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-indigo-500/25 to-transparent" />
-
-        {/* Segmented Mode Control */}
-        <div
-          role="tablist"
-          aria-label="Editor view mode"
-          className="inline-flex items-center p-1 rounded-xl bg-slate-200/60 dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700/70 shrink-0"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === 'write'}
-            onClick={() => handleModeChange('write')}
-            className={`inline-flex items-center justify-center gap-1.5 px-3 sm:px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all active:scale-95 cursor-pointer ${
-              mode === 'write'
-                ? 'bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-300 shadow-xs border border-slate-200/60 dark:border-slate-600'
-                : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 border border-transparent'
-            }`}
-          >
-            <Icons.Edit duotone={false} className="w-3.5 h-3.5" strokeWidth={2.2} />
-            <span>Write</span>
-          </button>
-
-          {/* Side-by-Side Split View (Laptop / Wide screens) */}
-          <button
-            type="button"
-            role="tab"
-            aria-selected={isSplit}
-            onClick={() => handleModeChange('split')}
-            className={`hidden lg:inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all active:scale-95 cursor-pointer ${
-              isSplit
-                ? 'bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-300 shadow-xs border border-slate-200/60 dark:border-slate-600'
-                : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 border border-transparent'
-            }`}
-          >
-            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
-              <rect x="3" y="4" width="18" height="16" rx="2.5" />
-              <path d="M12 4v16" />
+      <div className="relative flex items-center justify-between px-3 py-2.5 border-b border-slate-100 dark:border-slate-800/80 bg-slate-50/50 dark:bg-slate-900/50 backdrop-blur-md w-full min-w-0">
+        
+        {/* Subtle Top Glow */}
+        <div className="absolute left-0 right-0 top-0 h-px bg-gradient-to-r from-transparent via-indigo-500/20 to-transparent" />
+        
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="hidden sm:flex w-9 h-9 rounded-xl items-center justify-center shrink-0 bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 text-indigo-500 dark:text-indigo-400 shadow-sm">
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M4 19.5V4.5a1.5 1.5 0 011.5-1.5h13A1.5 1.5 0 0120 4.5v15a1.5 1.5 0 01-1.5 1.5h-13A1.5 1.5 0 014 19.5z" />
+              <path strokeLinecap="round" strokeLinejoin="round" d="M8 7h8M8 11h8M8 15h5" />
             </svg>
-            <span>Split</span>
-          </button>
-
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === 'preview'}
-            onClick={() => handleModeChange('preview')}
-            className={`inline-flex items-center justify-center gap-1.5 px-3 sm:px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all active:scale-95 cursor-pointer ${
-              mode === 'preview'
-                ? 'bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-300 shadow-xs border border-slate-200/60 dark:border-slate-600'
-                : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 border border-transparent'
-            }`}
-          >
-            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
-              <path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12Z" />
-              <circle cx="12" cy="12" r="2.5" />
-            </svg>
-            <span>Preview</span>
-          </button>
+          </div>
+          
+          {/* iOS-Style Segmented Control */}
+          <div className="flex items-center p-1 rounded-[14px] bg-slate-200/50 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 shrink-0">
+            <button 
+              onClick={(e) => { e.stopPropagation(); setMode('write'); }} 
+              className={`group relative flex items-center justify-center gap-2 px-4 py-1.5 rounded-[10px] text-xs font-bold transition-all duration-300 focus:outline-none active:scale-[0.97]
+                ${mode === 'write' 
+                  ? 'bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-400 shadow-[0_2px_8px_-2px_rgba(0,0,0,0.1)] dark:shadow-[0_2px_8px_-2px_rgba(0,0,0,0.5)] border border-slate-100 dark:border-slate-600' 
+                  : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 border border-transparent hover:bg-slate-200/50 dark:hover:bg-slate-700/50'
+                }`}
+            >
+              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}><path strokeLinecap="round" strokeLinejoin="round" d="M12 20h9" /><path strokeLinecap="round" strokeLinejoin="round" d="M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z" /></svg>
+              Write
+            </button>
+            <button 
+              onClick={(e) => { e.stopPropagation(); setMode('preview'); }} 
+              className={`group relative flex items-center justify-center gap-2 px-4 py-1.5 rounded-[10px] text-xs font-bold transition-all duration-300 focus:outline-none active:scale-[0.97]
+                ${mode === 'preview' 
+                  ? 'bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-400 shadow-[0_2px_8px_-2px_rgba(0,0,0,0.1)] dark:shadow-[0_2px_8px_-2px_rgba(0,0,0,0.5)] border border-slate-100 dark:border-slate-600' 
+                  : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 border border-transparent hover:bg-slate-200/50 dark:hover:bg-slate-700/50'
+                }`}
+            >
+              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}><path strokeLinecap="round" strokeLinejoin="round" d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z" /><circle cx="12" cy="12" r="2.5" /></svg>
+              Preview
+            </button>
+          </div>
         </div>
 
-        {/* Right: Line count + Honest Save State */}
-        <div className="flex items-center gap-2 shrink-0">
-          {lineCount > 0 && (
-            <span className="hidden sm:inline-flex text-[11px] font-semibold text-slate-400 dark:text-slate-500 tabular-nums">
-              {lineCount} {lineCount === 1 ? 'line' : 'lines'}
-            </span>
-          )}
-
-          <div
-            aria-live="polite"
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-extrabold uppercase tracking-[0.12em] border transition-colors ${
-              saveState === 'saving'
-                ? 'bg-amber-50 dark:bg-amber-500/15 border-amber-200/80 dark:border-amber-500/30 text-amber-700 dark:text-amber-300'
-                : 'bg-white/80 dark:bg-slate-800/60 border-slate-200/80 dark:border-slate-700/70 text-slate-500 dark:text-slate-400'
-            }`}
-          >
-            <span
-              className={`w-1.5 h-1.5 rounded-full ${
-                saveState === 'saving' ? 'bg-amber-500 animate-pulse' : 'bg-emerald-500'
-              }`}
-            />
-            <span>{saveState === 'saving' ? 'Saving' : 'Saved'}</span>
-          </div>
+        {/* Live Status Indicator */}
+        <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-xl text-[10px] font-extrabold uppercase tracking-widest text-slate-400 dark:text-slate-500 bg-white/60 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-700/80">
+          <span className="relative flex h-2 w-2">
+            {mode === 'write' && <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-indigo-400 opacity-75" />}
+            <span className={`relative inline-flex rounded-full h-2 w-2 ${mode === 'write' ? 'bg-indigo-500' : 'bg-emerald-500'}`} />
+          </span>
+          {mode === 'write' ? 'Editing' : 'Preview'}
         </div>
       </div>
 
       {/* =========================================================
-          MARKDOWN FORMATTING STRIP (Visible in Write & Split modes)
+          EDITOR & PREVIEW BODY
       ========================================================= */}
-      {showEditor && (
-        <div className="flex items-center gap-1 px-3 sm:px-4 py-1.5 border-b border-slate-100 dark:border-slate-800/80 bg-white dark:bg-slate-950 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {FORMAT_ACTIONS.map((action) => (
-            <button
-              key={action.id}
-              type="button"
-              onMouseDown={(e) => e.preventDefault()} // Keeps textarea focus & selection intact
-              onClick={() => applyFormat(action)}
-              title={action.title}
-              className={`shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-300 hover:bg-indigo-50/80 dark:hover:bg-indigo-500/15 active:scale-95 transition-colors cursor-pointer ${
-                action.className || ''
-              }`}
-            >
-              {action.label}
-            </button>
-          ))}
-          <span className="hidden md:inline-flex ml-auto pl-3 text-[10px] font-medium text-slate-400 dark:text-slate-500 shrink-0">
-            Tab to indent · Markdown, Mermaid, LaTeX & SVG
-          </span>
-        </div>
-      )}
-
-      {/* =========================================================
-          EDITOR / SPLIT / PREVIEW BODY
-      ========================================================= */}
-      <div
-        className={`relative bg-white dark:bg-slate-950 w-full max-w-full min-w-0 ${
-          isSplit
-            ? 'grid grid-cols-1 lg:grid-cols-2 lg:divide-x divide-slate-200/80 dark:divide-slate-800 lg:h-[62dvh] lg:min-h-[480px]'
-            : 'flex flex-col min-h-[380px] md:min-h-[520px]'
-        }`}
-      >
-        {/* Markdown Write Pane */}
-        {showEditor && (
+      <div className="relative bg-white/50 dark:bg-slate-950/50 min-h-[300px] flex flex-col w-full max-w-full min-w-0" onClick={(e) => e.stopPropagation()}>
+        {mode === 'write' ? (
+          
           <textarea
-            ref={textareaRef}
             value={text}
-            onChange={(e) => handleTextChange(e.target.value)}
-            onBlur={flushPendingSave}
-            onKeyDown={handleTextareaKeyDown}
-            spellCheck={true}
-            placeholder="Write study notes, system design trade-offs, code snippets, Mermaid diagrams, LaTeX, or inline SVGs..."
-            className={`w-full max-w-full p-4 sm:p-6 text-[13.5px] sm:text-sm font-mono bg-transparent border-none outline-none ring-0 focus:ring-0 focus:outline-none text-slate-800 dark:text-slate-200 placeholder:text-slate-400/80 dark:placeholder:text-slate-600 custom-scrollbar leading-relaxed break-words ${
-              isSplit
-                ? 'h-[360px] lg:h-full resize-none overflow-y-auto border-b lg:border-b-0 border-slate-200/80 dark:border-slate-800'
-                : 'flex-1 min-h-[380px] md:min-h-[520px] resize-y'
-            }`}
+            onChange={(e) => setText(e.target.value)}
+            onBlur={handleBlur}
+            placeholder="Write architecture notes... (Supports Markdown, Mermaid, LaTeX, and SVGs)"
+            className="flex-1 w-full max-w-full min-h-[300px] p-5 md:p-6 pb-20 md:pb-6 text-[14px] md:text-sm font-mono bg-transparent border-none outline-none ring-0 focus:ring-0 focus:outline-none resize-y text-slate-700 dark:text-slate-300 placeholder:text-slate-400/80 dark:placeholder:text-slate-600 custom-scrollbar leading-relaxed break-words"
           />
-        )}
+          
+        ) : (
+          
+          <div className="flex-1 p-5 md:p-8 pb-20 md:pb-8 min-h-[300px] text-sm text-slate-800 dark:text-slate-200 overflow-x-hidden overflow-y-auto custom-scrollbar animate-[fade-in_0.2s_ease-out] w-full max-w-full min-w-0 break-words [overflow-wrap:anywhere]">
+            <div className="max-w-3xl mx-auto w-full px-1">
+              <MarkdownErrorBoundary>
+                <ReactMarkdown
+                  remarkPlugins={[remarkGfm, remarkMath]}
+                  rehypePlugins={[
+                    rehypeRaw,
+                    [rehypeSanitize, markdownSanitizeSchema],
+                    rehypeKatex,
+                  ]}
+                  components={{
+                    
+                    // SMART CODE RENDERER
+                    code({ inline, className, children, ...props }) {
+                      const rawCode = safeString(Array.isArray(children) ? children.join('') : children);
+                      const match = /language-([^\s]+)/i.exec(className || '');
+                      const language = normalizeLanguage(match?.[1] || 'text');
+                      const isInline = typeof inline !== 'undefined' ? inline : !match && !rawCode.includes('\n');
 
-        {/* Live Rendered Preview Pane (Full width for wide SVGs, Mermaid & Tables) */}
-        {showPreview && (
-          <div
-            className={`p-4 sm:p-6 md:p-8 text-[15px] text-slate-800 dark:text-slate-200 overflow-x-hidden overflow-y-auto custom-scrollbar w-full max-w-full min-w-0 break-words [overflow-wrap:anywhere] animate-fade-in ${
-              isSplit
-                ? 'lg:h-full bg-slate-50/40 dark:bg-slate-900/20'
-                : 'flex-1 min-h-[380px] md:min-h-[520px]'
-            }`}
-          >
-            <div className="w-full max-w-none">
-              {renderMarkdownPreview(isSplit ? deferredPreviewText : text)}
+                      if (!isInline && language === 'mermaid') {
+                        return <MermaidChart chart={rawCode.replace(/\n$/, '')} />;
+                      }
+                      if (!isInline) {
+                        return <CodeBlock language={language} code={rawCode} {...props} />;
+                      }
+                      return (
+                        <code className="break-all whitespace-pre-wrap rounded-[6px] border border-slate-200/80 bg-slate-100 px-1.5 py-0.5 font-mono text-[13px] font-semibold text-indigo-600 dark:border-slate-700 dark:bg-slate-800 dark:text-indigo-400" {...props}>
+                          {children}
+                        </code>
+                      );
+                    },
+
+                    // SVG AND RAW HTML FIXES
+                    svg: ({ node, className, ...props }) => (
+                      <svg className={`my-4 h-auto max-w-full text-slate-800 dark:text-slate-200 ${className || ''}`} {...convertKebabToCamel(props)} />
+                    ),
+                    text: SvgElement('text'),
+                    rect: SvgElement('rect'),
+                    polygon: SvgElement('polygon'),
+                    line: SvgElement('line'),
+                    path: SvgElement('path'),
+                    circle: SvgElement('circle'),
+                    ellipse: SvgElement('ellipse'),
+                    g: SvgElement('g'),
+                    tspan: SvgElement('tspan'),
+
+                    // -------------------------------------------------------------
+                    // HIGH-END TYPOGRAPHY & LAYOUT STYLING
+                    // -------------------------------------------------------------
+                    
+                    // Tables
+                    table({ children, ...props }) { return <div className="my-8 w-full max-w-full overflow-x-auto rounded-[16px] border border-slate-200 dark:border-slate-700 shadow-sm custom-scrollbar"><table className="w-full min-w-[500px] border-collapse text-left text-sm" {...props}>{children}</table></div>; },
+                    thead({ children, ...props }) { return <thead className="border-b-2 border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800/80" {...props}>{children}</thead>; },
+                    th({ children, ...props }) { return <th className="whitespace-nowrap border-r border-slate-200 px-4 py-3 font-extrabold text-slate-800 uppercase tracking-wide text-[11px] last:border-r-0 dark:border-slate-700 dark:text-slate-300" {...props}>{children}</th>; },
+                    td({ children, ...props }) { return <td className="min-w-[150px] border-b border-r border-slate-200 px-4 py-3.5 align-top last:border-r-0 dark:border-slate-700" {...props}>{children}</td>; },
+                    tr({ children, ...props }) { return <tr className="even:bg-slate-50/40 last:[&>td]:border-b-0 dark:even:bg-slate-800/30 transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/60" {...props}>{children}</tr>; },
+                    
+                    // Media & Links
+                    img({ alt, src, title, ...props }) {
+                      const safeSrc = isSafeUrl(src, { allowDataImage: true }) ? src : '';
+                      if (!safeSrc) return <span className="my-6 flex w-full flex-col items-center justify-center rounded-[20px] border-2 border-dashed border-slate-200 bg-slate-50/50 p-6 text-center text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-900/30 dark:text-slate-400"><span className="font-bold">Image unavailable</span>{alt ? <span className="mt-1 break-words opacity-75">{alt}</span> : null}</span>;
+                      return <ImageWithFallback src={safeSrc} alt={alt} title={title} {...props} />;
+                    },
+                    a({ href, title, children, ...props }) {
+                      const safeHref = isSafeUrl(href);
+                      if (!safeHref) return <span className="break-words text-slate-500 dark:text-slate-400" title="Unsafe link">{children}</span>;
+                      return <a href={safeHref} title={title} target={/^(?:https?:)?\/\//i.test(safeHref) ? '_blank' : undefined} rel={/^(?:https?:)?\/\//i.test(safeHref) ? 'noopener noreferrer' : undefined} referrerPolicy="no-referrer" className="break-all font-bold text-indigo-600 underline decoration-indigo-300 underline-offset-4 hover:text-indigo-700 transition-colors dark:text-indigo-400 dark:decoration-indigo-700 dark:hover:text-indigo-300" {...props}>{children}</a>;
+                    },
+                    
+                    // Lists & Checkboxes
+                    input({ type, checked, disabled, ...props }) {
+                      if (type === 'checkbox') return <input type="checkbox" checked={Boolean(checked)} disabled={disabled ?? true} readOnly className="mr-3 h-4 w-4 rounded-md border-slate-300 align-[-2px] accent-indigo-600 dark:border-slate-600 dark:bg-slate-800 shadow-sm" {...props} />;
+                      return <input type={type} {...props} />;
+                    },
+                    ul({ children, ...props }) { return <ul className="my-5 list-disc space-y-2 pl-6 marker:text-indigo-400 dark:marker:text-indigo-500" {...props}>{children}</ul>; },
+                    ol({ children, ...props }) { return <ol className="my-5 list-decimal space-y-2 pl-6 font-medium marker:text-indigo-500 dark:marker:text-indigo-400" {...props}>{children}</ol>; },
+                    
+                    // Typography
+                    h1({ children, ...props }) { return <h1 className="mt-8 mb-5 break-words border-b border-slate-200/80 pb-3 text-2xl font-black tracking-tight text-slate-900 dark:border-slate-800 dark:text-white md:text-3xl" {...props}>{children}</h1>; },
+                    h2({ children, ...props }) { return <h2 className="mt-8 mb-4 break-words border-b border-slate-100 pb-2 text-xl font-extrabold tracking-tight text-slate-800 dark:border-slate-800 dark:text-slate-50 md:text-2xl" {...props}>{children}</h2>; },
+                    h3({ children, ...props }) { return <h3 className="mt-6 mb-3 break-words text-lg font-bold text-slate-800 dark:text-slate-200 md:text-xl" {...props}>{children}</h3>; },
+                    h4({ children, ...props }) { return <h4 className="mt-5 mb-2 break-words text-base font-bold text-slate-700 dark:text-slate-300 md:text-lg" {...props}>{children}</h4>; },
+                    p({ children, ...props }) { return <p className="mb-4 break-words leading-relaxed text-slate-700 dark:text-slate-300" {...props}>{children}</p>; },
+                    blockquote({ children, ...props }) { return <blockquote className="my-6 break-words border-l-4 border-indigo-400 bg-indigo-50/50 px-5 py-3.5 text-slate-700 dark:border-indigo-600 dark:bg-indigo-900/10 dark:text-slate-300 rounded-r-xl italic shadow-sm" {...props}>{children}</blockquote>; },
+                    hr(props) { return <hr className="my-8 border-slate-200 dark:border-slate-800" {...props} />; },
+                    pre({ children, ...props }) { return <pre className="my-6 max-w-full overflow-x-auto rounded-[20px] shadow-sm" {...props}>{children}</pre>; },
+                    strong({ children, ...props }) { return <strong className="font-extrabold text-slate-900 dark:text-white" {...props}>{children}</strong>; },
+                    
+                  }}
+                >
+                  {text || '*No notes saved.*'}
+                </ReactMarkdown>
+              </MarkdownErrorBoundary>
             </div>
           </div>
+          
         )}
       </div>
     </div>
