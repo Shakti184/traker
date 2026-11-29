@@ -1,228 +1,265 @@
 import React from 'react';
+import { Icons } from './Icons';
+
+const getPhaseIcon = (phaseId) => {
+  if (!phaseId) return Icons.Phase1;
+  const key = phaseId.charAt(0).toUpperCase() + phaseId.slice(1);
+  return Icons[key] || Icons.Phase1;
+};
+
+const getPhaseMeta = (phase, index) => {
+  const rawTitle = phase?.title || '';
+  let name = rawTitle;
+  let eyebrow = `Phase ${index + 1}`;
+
+  if (rawTitle.includes(':')) {
+    const [prefix, ...rest] = rawTitle.split(':');
+    eyebrow = prefix.trim() || eyebrow;
+    name = rest.join(':').trim() || eyebrow;
+  } else {
+    const numMatch = phase?.id?.match(/\d+/);
+    if (numMatch) eyebrow = `Phase ${numMatch[0]}`;
+  }
+
+  let shortName = `P${index + 1}`;
+  if (/system\s*design/i.test(name)) {
+    shortName = 'Design';
+  } else {
+    const firstToken = name.split(/[\s&/]+/)[0];
+    if (firstToken && firstToken.length <= 8) {
+      shortName = firstToken;
+    }
+  }
+
+  return {
+    eyebrow,
+    name: name || eyebrow,
+    sublabel: phase?.subtitle || eyebrow,
+    shortName,
+  };
+};
 
 const ResponsiveNavigation = ({
   activePhase,
   setActivePhase,
-  phases,
-  title = "Developer Roadmap",
-  subtitle = "Interview Preparation",
-  userName = "Guest User",
-  userRole = "Software Engineer",
-  userInitials = "DEV"
+  phases = [],
+  title = 'Developer Roadmap',
+  subtitle = 'Interview Preparation',
+  userName = 'Guest User',
+  userRole = 'Software Engineer',
+  userInitials = 'DEV',
+  onProfileClick,
 }) => {
-
-  const renderIcon = (phaseId, isActive) => {
-    const iconClass = `w-5 h-5 transition-all duration-500 ease-out
-      ${isActive 
-        ? 'text-indigo-600 dark:text-indigo-400 scale-110' 
-        : 'text-slate-400 dark:text-slate-500 group-hover:text-indigo-500 dark:group-hover:text-indigo-400'
-      }`;
-
-    switch (phaseId) {
-      case 'phase1':
-        return (
-          <svg className={iconClass} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={isActive ? 2.5 : 2} strokeLinecap="round" strokeLinejoin="round">
-            <path d="M10 20l4-16" />
-            <path d="M18 8l4 4-4 4" />
-            <path d="M6 16l-4-4 4-4" />
-          </svg>
-        );
-      case 'phase2':
-        return (
-          <svg className={iconClass} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={isActive ? 2.5 : 2} strokeLinecap="round" strokeLinejoin="round">
-            <rect x="3" y="4" width="18" height="8" rx="2" />
-            <rect x="3" y="12" width="18" height="8" rx="2" />
-            <path d="M17 8h.01" />
-            <path d="M17 16h.01" />
-          </svg>
-        );
-      case 'phase3':
-        return (
-          <svg className={iconClass} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={isActive ? 2.5 : 2} strokeLinecap="round" strokeLinejoin="round">
-            <path d="M17.5 19H7a4 4 0 01-.9-7.9A5.5 5.5 0 0116.8 8a5 5 0 01.7 9.9V19z" />
-          </svg>
-        );
-      case 'phase4':
-        return (
-          <svg className={iconClass} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={isActive ? 2.5 : 2} strokeLinecap="round" strokeLinejoin="round">
-            <path d="M13 2L4 14h7l-1 8 10-13h-7l0-7z" />
-          </svg>
-        );
-      default:
-        return (
-          <svg className={iconClass} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={isActive ? 2.5 : 2} strokeLinecap="round" strokeLinejoin="round">
-            <path d="M19 11H5" />
-            <path d="M19 11a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2" />
-            <path d="M19 11V9a2 2 0 00-2-2H7a2 2 0 00-2 2v2" />
-            <path d="M7 7V5a2 2 0 012-2h6a2 2 0 012 2v2" />
-          </svg>
-        );
-    }
-  };
+  const ProfileWrapper = onProfileClick ? 'button' : 'div';
 
   return (
     <>
       {/* =========================================================
           DESKTOP SIDEBAR
       ========================================================= */}
-      <aside className="hidden md:flex flex-col w-72 h-screen fixed left-0 top-0 z-30 bg-slate-50/90 dark:bg-slate-950/90 backdrop-blur-3xl border-r border-slate-200/80 dark:border-slate-800/80 shadow-[12px_0_40px_-24px_rgba(0,0,0,0.1)] dark:shadow-[12px_0_40px_-24px_rgba(0,0,0,0.5)] transition-colors duration-500">
+      <aside
+        aria-label="Primary workspace navigation"
+        className="hidden md:flex flex-col w-72 h-[100dvh] fixed left-0 top-0 z-30 bg-white/85 dark:bg-slate-950/90 backdrop-blur-2xl border-r border-slate-200/80 dark:border-slate-800/80 shadow-[10px_0_32px_-24px_rgba(15,23,42,0.18)] dark:shadow-[10px_0_32px_-24px_rgba(0,0,0,0.65)] transition-colors duration-300"
+      >
+        {/* Subtle Top Ambient Tint */}
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-indigo-500/[0.06] to-transparent" />
 
-        {/* Ambient Top Glow */}
-        <div className="absolute top-0 left-0 right-0 h-32 bg-gradient-to-b from-indigo-500/5 to-transparent pointer-events-none" />
-
-        {/* =====================================================
-            PROFILE / BRAND HEADER
-        ===================================================== */}
-        <div className="p-6 relative z-10">
-          
-          {/* Brand Logo & Title */}
-          <div className="flex items-center gap-3.5 mb-8">
-            <div className="relative w-11 h-11 rounded-[14px] flex items-center justify-center shrink-0 bg-gradient-to-br from-indigo-500 via-blue-600 to-cyan-500 text-white shadow-md shadow-indigo-500/20 overflow-hidden">
-              <div className="absolute inset-0 bg-gradient-to-b from-white/30 to-transparent pointer-events-none" />
-              <svg className="w-6 h-6 relative z-10" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
-              </svg>
+        {/* Brand Header */}
+        <div className="relative z-10 px-5 pt-6 pb-5 border-b border-slate-100 dark:border-slate-800/80 shrink-0">
+          <div className="flex items-center gap-3.5">
+            <div className="relative w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 bg-gradient-to-br from-indigo-600 via-blue-600 to-violet-600 text-white shadow-md shadow-indigo-500/25 overflow-hidden">
+              <div className="absolute inset-0 bg-gradient-to-b from-white/25 to-transparent pointer-events-none" />
+              <Icons.Bolt duotone={false} className="w-5 h-5 relative z-10" strokeWidth={2.2} />
             </div>
             <div className="min-w-0">
               <h1 className="text-[15px] font-extrabold tracking-tight text-slate-900 dark:text-white truncate">
                 {title}
               </h1>
-              <p className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-[0.15em] truncate mt-0.5">
+              <p className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-[0.14em] truncate mt-0.5">
                 {subtitle}
               </p>
             </div>
           </div>
-
-          {/* Premium User Profile Card */}
-          <div className="group cursor-pointer flex items-center gap-3.5 p-3.5 rounded-[20px] border border-slate-200/80 dark:border-slate-800 bg-white/60 dark:bg-slate-900/60 backdrop-blur-md shadow-sm transition-all duration-300 hover:shadow-md hover:border-indigo-200 dark:hover:border-indigo-500/40 hover:-translate-y-0.5">
-            <div className="relative w-10 h-10 rounded-full shrink-0 flex items-center justify-center bg-gradient-to-br from-indigo-500 to-cyan-500 text-white text-xs font-extrabold shadow-inner overflow-hidden">
-              <div className="absolute inset-0 bg-black/10 pointer-events-none" />
-              <span className="relative z-10">{userInitials}</span>
-              {/* Online indicator */}
-              <span className="absolute right-0 bottom-0 w-3 h-3 rounded-full bg-emerald-400 border-2 border-white dark:border-slate-900 z-20" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-[13px] font-bold text-slate-900 dark:text-slate-100 truncate group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
-                {userName}
-              </p>
-              <p className="text-[10px] font-semibold text-slate-400 dark:text-slate-500 truncate mt-0.5 uppercase tracking-wide">
-                {userRole}
-              </p>
-            </div>
-            <div className="w-7 h-7 rounded-full flex items-center justify-center bg-slate-100 dark:bg-slate-800 text-slate-400 group-hover:bg-indigo-50 group-hover:text-indigo-500 dark:group-hover:bg-indigo-500/20 transition-colors shrink-0">
-              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>
-            </div>
-          </div>
         </div>
 
-        {/* =====================================================
-            NAVIGATION LIST
-        ===================================================== */}
-        <nav className="flex-1 overflow-y-auto px-4 pb-6 custom-scrollbar">
-          <div className="flex items-center justify-between px-3 mb-4 mt-2">
-            <span className="text-[10px] font-extrabold text-slate-400 dark:text-slate-500 uppercase tracking-[0.2em]">
+        {/* Learning Tracks List */}
+        <nav
+          aria-label="Learning tracks"
+          className="relative z-10 flex-1 overflow-y-auto px-3.5 py-5 custom-scrollbar"
+        >
+          <div className="flex items-center justify-between px-2.5 mb-3">
+            <span className="text-[10px] font-extrabold text-slate-400 dark:text-slate-500 uppercase tracking-[0.18em]">
               Learning Tracks
             </span>
-            <span className="text-[9px] font-extrabold px-2 py-1 rounded-full bg-slate-200/50 dark:bg-slate-800 text-slate-500 dark:text-slate-400">
+            <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 tabular-nums">
               {phases.length}
             </span>
           </div>
 
-          <div className="space-y-2">
+          <div className="space-y-1.5">
             {phases.map((phase, index) => {
               const isActive = activePhase === phase.id;
+              const PhaseIcon = getPhaseIcon(phase.id);
+              const meta = getPhaseMeta(phase, index);
 
               return (
                 <button
                   key={phase.id}
+                  type="button"
                   onClick={() => setActivePhase(phase.id)}
-                  className={`group relative flex items-center gap-3.5 w-full p-3 rounded-[16px] transition-all duration-300 ease-out focus:outline-none
-                    ${isActive
-                      ? 'bg-white dark:bg-slate-900 shadow-[0_8px_20px_-6px_rgba(0,0,0,0.1)] dark:shadow-[0_8px_20px_-6px_rgba(0,0,0,0.6)] border border-slate-200/80 dark:border-slate-700/80 scale-[1.02]'
-                      : 'border border-transparent hover:bg-slate-200/40 dark:hover:bg-slate-800/40 hover:border-slate-300/50 dark:hover:border-slate-700/50 hover:translate-x-1'
-                    }`}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={`group relative flex items-center gap-3 w-full p-2.5 rounded-2xl text-left transition-all duration-200 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
+                    isActive
+                      ? 'bg-indigo-50/90 dark:bg-indigo-500/15 border border-indigo-200/80 dark:border-indigo-500/30 shadow-xs'
+                      : 'border border-transparent hover:bg-slate-100/80 dark:hover:bg-slate-900/90 hover:border-slate-200/70 dark:hover:border-slate-800'
+                  }`}
                 >
-                  {/* Left Active Glow Bar */}
-                  <span className={`absolute left-0 top-1/2 -translate-y-1/2 w-1 rounded-r-full bg-indigo-500 transition-all duration-300 shadow-[0_0_10px_rgba(99,102,241,0.6)]
-                      ${isActive ? 'h-8 opacity-100' : 'h-0 opacity-0'}`}
+                  {/* Active Left Pill Indicator */}
+                  <span
+                    className={`absolute left-0 top-1/2 -translate-y-1/2 w-1 rounded-r-full bg-gradient-to-b from-indigo-500 to-violet-500 transition-all duration-200 ${
+                      isActive ? 'h-7 opacity-100' : 'h-0 opacity-0'
+                    }`}
                   />
 
-                  {/* Icon Container */}
-                  <div className={`relative w-10 h-10 rounded-[12px] flex items-center justify-center shrink-0 transition-all duration-300
-                    ${isActive
-                      ? 'bg-indigo-50 dark:bg-indigo-500/10 shadow-sm ring-1 ring-indigo-200 dark:ring-indigo-500/30'
-                      : 'bg-slate-100 dark:bg-slate-800/80 group-hover:bg-white dark:group-hover:bg-slate-800 group-hover:shadow-sm group-hover:ring-1 group-hover:ring-slate-200 dark:group-hover:ring-slate-700'
+                  {/* Icon Tile */}
+                  <div
+                    className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-all duration-200 ${
+                      isActive
+                        ? 'bg-gradient-to-br from-indigo-600 to-violet-600 text-white shadow-sm shadow-indigo-500/30'
+                        : 'bg-slate-100 dark:bg-slate-800/80 text-slate-500 dark:text-slate-400 group-hover:bg-white dark:group-hover:bg-slate-800 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 group-hover:shadow-xs'
                     }`}
                   >
-                    {renderIcon(phase.id, isActive)}
+                    <PhaseIcon
+                      className="w-[18px] h-[18px]"
+                      strokeWidth={isActive ? 2.1 : 1.8}
+                      duotone={!isActive}
+                    />
                   </div>
 
-                  {/* Text */}
-                  <div className="text-left flex-1 min-w-0">
-                    <p className={`text-[13px] font-extrabold truncate transition-colors duration-300
-                      ${isActive ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-700 dark:text-slate-300 group-hover:text-slate-900 dark:group-hover:text-white'}`}
+                  {/* Track Title & Subtitle */}
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center justify-between gap-1.5">
+                      <p
+                        className={`text-[13px] font-extrabold truncate transition-colors ${
+                          isActive
+                            ? 'text-indigo-700 dark:text-indigo-300'
+                            : 'text-slate-700 dark:text-slate-200 group-hover:text-slate-950 dark:group-hover:text-white'
+                        }`}
+                      >
+                        {meta.name}
+                      </p>
+                      <span
+                        className={`text-[10px] font-bold tabular-nums shrink-0 ${
+                          isActive
+                            ? 'text-indigo-500 dark:text-indigo-400'
+                            : 'text-slate-400 dark:text-slate-500'
+                        }`}
+                      >
+                        0{index + 1}
+                      </span>
+                    </div>
+                    <p
+                      className={`text-[11px] font-medium truncate mt-0.5 transition-colors ${
+                        isActive
+                          ? 'text-indigo-600/75 dark:text-indigo-300/70'
+                          : 'text-slate-400 dark:text-slate-500'
+                      }`}
                     >
-                      {phase.title.split(':')[0]}
-                    </p>
-                    <p className={`text-[10px] font-semibold truncate mt-0.5 transition-colors duration-300
-                      ${isActive ? 'text-slate-500 dark:text-slate-400' : 'text-slate-400 dark:text-slate-500'}`}
-                    >
-                      {phase.title.split(':')[1]?.trim() || phase.title}
+                      {meta.sublabel}
                     </p>
                   </div>
-
-                  {/* Phase Number Badge */}
-                  <span className={`hidden xl:flex w-6 h-6 rounded-lg items-center justify-center text-[10px] font-extrabold transition-colors duration-300 shrink-0
-                    ${isActive
-                      ? 'bg-indigo-100 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400'
-                      : 'bg-slate-200/50 dark:bg-slate-800 text-slate-400 dark:text-slate-500 group-hover:bg-slate-200 dark:group-hover:bg-slate-700 group-hover:text-slate-600 dark:group-hover:text-slate-300'
-                    }`}
-                  >
-                    {index + 1}
-                  </span>
                 </button>
               );
             })}
           </div>
         </nav>
+
+        {/* Pinned Bottom User Profile Card */}
+        <div className="relative z-10 p-4 border-t border-slate-100 dark:border-slate-800/80 shrink-0">
+          <ProfileWrapper
+            {...(onProfileClick ? { type: 'button', onClick: onProfileClick } : {})}
+            className={`group flex items-center gap-3 w-full p-3 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/70 text-left transition-all duration-200 ${
+              onProfileClick
+                ? 'cursor-pointer hover:bg-white dark:hover:bg-slate-900 hover:border-indigo-300 dark:hover:border-indigo-500/40 hover:shadow-sm active:scale-[0.98]'
+                : ''
+            }`}
+          >
+            <div className="relative w-9 h-9 rounded-xl shrink-0 flex items-center justify-center bg-gradient-to-br from-indigo-500 via-blue-600 to-cyan-500 text-white text-[11px] font-extrabold shadow-sm">
+              <span>{userInitials}</span>
+              <span
+                title="Local workspace synced"
+                className="absolute -right-0.5 -bottom-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 border-2 border-white dark:border-slate-900"
+              />
+            </div>
+
+            <div className="min-w-0 flex-1">
+              <p className="text-[13px] font-bold text-slate-900 dark:text-slate-100 truncate">
+                {userName}
+              </p>
+              <p className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 truncate mt-0.5 uppercase tracking-wider">
+                {userRole}
+              </p>
+            </div>
+
+            {onProfileClick && (
+              <div className="w-7 h-7 rounded-xl flex items-center justify-center bg-slate-200/60 dark:bg-slate-800 text-slate-400 group-hover:bg-indigo-50 group-hover:text-indigo-600 dark:group-hover:bg-indigo-500/20 dark:group-hover:text-indigo-400 transition-colors shrink-0">
+                <Icons.ArrowRight className="w-3.5 h-3.5" strokeWidth={2.4} />
+              </div>
+            )}
+          </ProfileWrapper>
+        </div>
       </aside>
 
       {/* =========================================================
-          MOBILE BOTTOM NAVIGATION (Floating Pill Design)
+          MOBILE BOTTOM NAVIGATION (Floating Glass Pill)
       ========================================================= */}
-      <nav className="md:hidden fixed bottom-4 left-4 right-4 z-50 pointer-events-none">
-        <div className="pointer-events-auto flex items-center justify-between px-2 py-2 max-w-md mx-auto bg-white/85 dark:bg-slate-900/85 backdrop-blur-xl border border-slate-200/80 dark:border-slate-700/80 shadow-[0_20px_40px_-10px_rgba(0,0,0,0.15)] dark:shadow-[0_20px_40px_-10px_rgba(0,0,0,0.7)] rounded-[24px]">
-          
-          {phases.map((phase) => {
+      <nav
+        aria-label="Mobile phase navigation"
+        className="md:hidden fixed bottom-3 left-3 right-3 z-50 pointer-events-none pb-[env(safe-area-inset-bottom)]"
+      >
+        <div className="pointer-events-auto flex items-center gap-1 p-1.5 max-w-md mx-auto bg-white/90 dark:bg-slate-900/90 backdrop-blur-2xl border border-slate-200/80 dark:border-slate-800 shadow-[0_16px_36px_-10px_rgba(15,23,42,0.22)] dark:shadow-[0_16px_36px_-10px_rgba(0,0,0,0.75)] rounded-[22px]">
+          {phases.map((phase, index) => {
             const isActive = activePhase === phase.id;
+            const PhaseIcon = getPhaseIcon(phase.id);
+            const meta = getPhaseMeta(phase, index);
 
             return (
               <button
                 key={phase.id}
+                type="button"
                 onClick={() => setActivePhase(phase.id)}
-                className="group relative flex flex-col items-center justify-center min-w-[64px] h-[60px] rounded-[18px] transition-all duration-300 active:scale-90 focus:outline-none"
+                aria-current={isActive ? 'page' : undefined}
+                aria-label={meta.name}
+                className={`group relative flex-1 min-w-0 flex flex-col items-center justify-center py-2 px-1 rounded-2xl transition-all duration-200 active:scale-95 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
+                  isActive
+                    ? 'bg-indigo-600/10 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-300'
+                    : 'text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300'
+                }`}
               >
-                {/* Active Background Bubble */}
-                <div className={`absolute inset-0 rounded-[18px] transition-all duration-300 ease-out
-                  ${isActive ? 'bg-indigo-50 dark:bg-indigo-500/10 scale-100 opacity-100' : 'bg-transparent scale-50 opacity-0 group-hover:bg-slate-100 dark:group-hover:bg-slate-800 group-hover:scale-100 group-hover:opacity-100'}`} 
+                {/* Top Active Indicator Pill */}
+                <span
+                  className={`absolute top-0 left-1/2 -translate-x-1/2 h-[2.5px] rounded-full bg-indigo-600 dark:bg-indigo-400 transition-all duration-200 ${
+                    isActive ? 'w-6 opacity-100' : 'w-0 opacity-0'
+                  }`}
                 />
 
-                {/* Icon */}
-                <div className="relative z-10 flex items-center justify-center mb-1">
-                  {renderIcon(phase.id, isActive)}
-                </div>
+                <PhaseIcon
+                  className={`w-[19px] h-[19px] mb-1 transition-transform duration-200 ${
+                    isActive ? 'scale-105' : 'group-hover:scale-105'
+                  }`}
+                  strokeWidth={isActive ? 2.2 : 1.8}
+                  duotone={isActive}
+                />
 
-                {/* Label */}
-                <span className={`relative z-10 text-[9px] font-extrabold tracking-wide transition-colors duration-300
-                  ${isActive ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-400 dark:text-slate-500'}`}
+                <span
+                  className={`text-[10px] leading-none tracking-tight truncate max-w-full ${
+                    isActive
+                      ? 'font-extrabold text-indigo-700 dark:text-indigo-300'
+                      : 'font-semibold text-slate-500 dark:text-slate-400'
+                  }`}
                 >
-                  P{phase.id.replace('phase', '')}
+                  {meta.shortName}
                 </span>
-
-                {/* Active Underline Dot */}
-                {isActive && (
-                  <span className="absolute bottom-1 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-indigo-500 shadow-[0_0_8px_rgba(99,102,241,0.8)]" />
-                )}
               </button>
             );
           })}
